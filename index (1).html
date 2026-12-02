@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111116">
+<title>Iriska.Ai</title>
+<style>
+:root{color-scheme:dark;--bg:#101015;--panel:#191920;--panel2:#20202a;--line:#30303c;--text:#f2eff8;--muted:#a6a1b2;--purple:#b79aff;--purple2:#8d6bd5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif;height:100dvh;overflow:hidden}
+button,input,textarea{font:inherit}button{color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 13px;cursor:pointer}
+button.primary{background:linear-gradient(135deg,#9a79e6,#7652bd);border:0;color:white}button.ghost{background:transparent}
+.app{height:100%;display:flex}.sidebar{width:285px;max-width:85vw;background:#15151c;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px;gap:12px}.brand{font-size:21px;font-weight:750;letter-spacing:.2px;padding:7px 4px}.brand span{color:var(--purple)}.search{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:11px;color:var(--text);outline:none}.chatlist{overflow:auto;display:flex;flex-direction:column;gap:6px}.chat{display:flex;align-items:center;gap:6px;padding:9px;border-radius:10px;color:var(--muted)}.chat.active,.chat:hover{background:#292433;color:var(--text)}.chatname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;background:none;border:0;padding:3px}.small{padding:5px 7px;font-size:12px}.sidebottom{margin-top:auto;display:grid;gap:8px}.main{flex:1;min-width:0;display:flex;flex-direction:column}.top{height:58px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 16px}.top strong{font-size:15px}.messages{flex:1;overflow:auto;padding:22px max(16px,calc((100% - 800px)/2));display:flex;flex-direction:column;gap:14px}.empty{margin:auto;text-align:center;color:var(--muted);max-width:420px}.empty .logo{font-size:42px;color:var(--purple);margin-bottom:8px}.bubble{max-width:min(85%,680px);padding:12px 15px;border-radius:16px;white-space:pre-wrap;line-height:1.5}.user{align-self:flex-end;background:#44345f}.assistant{align-self:flex-start;background:var(--panel2);border:1px solid var(--line)}.composer-wrap{padding:12px 16px max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}.composer{max-width:800px;margin:auto;background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:9px;display:flex;align-items:flex-end;gap:8px}.composer textarea{flex:1;resize:none;max-height:140px;min-height:42px;background:transparent;border:0;color:var(--text);outline:none;padding:10px}.hint{max-width:800px;margin:7px auto 0;color:var(--muted);font-size:11px}.mobileback{display:none}@media(max-width:650px){
+ .sidebar{position:fixed;z-index:20;inset:0 auto 0 0;width:min(310px,88vw);max-width:88vw;height:100dvh;box-shadow:15px 0 45px #0008;transform:translateX(0);transition:transform .22s ease;padding-top:max(14px,env(safe-area-inset-top));}
+ .sidebar.closed{display:flex;transform:translateX(-105%);visibility:hidden;pointer-events:none}
+ .drawer-backdrop{display:block;position:fixed;z-index:19;inset:0;background:#0009;opacity:1;transition:opacity .22s ease}
+ .drawer-backdrop.hidden{display:none}
+ .mobileback{display:inline-block}
+ .sidebar-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ .closemenu{display:inline-flex;align-items:center;justify-content:center;min-width:42px;min-height:42px;font-size:22px}
+ .top{padding:0 10px}.messages{padding:16px 12px}.bubble{max-width:92%}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="drawer-backdrop hidden" id="backdrop" aria-hidden="true"></div>
+<aside class="sidebar closed" id="sidebar">
+ <div class="sidebar-head"><div class="brand">Iriska<span>.Ai</span></div><button class="ghost closemenu" id="closeMenu" aria-label="Закрыть меню">✕</button></div>
+ <button class="primary" id="newChat">＋ Новый чат</button>
+ <input class="search" id="search" placeholder="Поиск по чатам…">
+ <div class="chatlist" id="chatlist"></div>
+ <div class="sidebottom">
+  <button id="export">Экспорт истории</button>
+  <button id="about">О приложении</button>
+ </div>
+</aside>
+<main class="main">
+ <header class="top"><div><button class="ghost mobileback" id="menu">☰</button> <strong id="chatTitle">Новый чат</strong></div><button class="ghost" id="chatMenu">•••</button></header>
+ <section class="messages" id="messages"><div class="empty"><div class="logo">I</div><h2>Iriska.Ai</h2><p>Твоё пространство для длинных диалогов и ролевых историй.</p><p>Создай чат, чтобы начать.</p></div></section>
+ <div class="composer-wrap"><div class="composer"><button class="ghost" id="attach" title="Прикрепить изображения">＋</button><input id="files" type="file" accept="image/*" multiple hidden><textarea id="prompt" rows="1" placeholder="Напиши сообщение…"></textarea><button class="primary" id="send">➤</button></div><div class="hint">История хранится в этом браузере на устройстве. Ответы ИИ появятся после подключения модели.</div></div>
+</main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let chats=JSON.parse(localStorage.getItem('iris_chats')||'[]'), current=null, attachments=[];
+function save(){localStorage.setItem('iris_chats',JSON.stringify(chats))}
+function makeChat(){const c={id:crypto.randomUUID(),title:'Новый чат',messages:[],pinned:false,archived:false};chats.unshift(c);current=c.id;save();render()}
+function active(){return chats.find(c=>c.id===current)}
+function render(){const c=active();$('chatTitle').textContent=c?.title||'Новый чат';$('chatlist').innerHTML='';chats.filter(x=>!x.archived&&x.title.toLowerCase().includes($('search').value.toLowerCase())).sort((a,b)=>Number(b.pinned)-Number(a.pinned)).forEach(x=>{const row=document.createElement('div');row.className='chat'+(x.id===current?' active':'');const b=document.createElement('button');b.className='chatname';b.textContent=(x.pinned?'📌 ':'')+x.title;b.onclick=()=>{current=x.id;render();if(window.matchMedia('(max-width: 650px)').matches)setMenu(false)};const m=document.createElement('button');m.className='small';m.textContent='⋯';m.onclick=()=>chatActions(x.id);row.append(b,m);$('chatlist').append(row)});$('messages').innerHTML='';if(!c||!c.messages.length){$('messages').innerHTML='<div class="empty"><div class="logo">I</div><h2>Iriska.Ai</h2><p>Твоё пространство для длинных диалогов и ролевых историй.</p><p>Создай чат, чтобы начать.</p></div>';return}c.messages.forEach(m=>{const el=document.createElement('div');el.className='bubble '+m.role;el.textContent=m.text;$('messages').append(el)});$('messages').scrollTop=$('messages').scrollHeight}
+function chatActions(id){const c=chats.find(x=>x.id===id);const a=prompt('Действие: 1 — переименовать, 2 — закрепить/открепить, 3 — архивировать, 4 — удалить');if(a==='1'){const n=prompt('Новое название',c.title);if(n)c.title=n}else if(a==='2')c.pinned=!c.pinned;else if(a==='3')c.archived=true;else if(a==='4'&&confirm('Удалить чат без возможности восстановления?')){chats=chats.filter(x=>x.id!==id);if(current===id)current=chats[0]?.id||null}save();render()}
+$('newChat').onclick=()=>{makeChat();if(window.matchMedia('(max-width: 650px)').matches)setMenu(false)};$('search').oninput=render;$('chatMenu').onclick=()=>active()?chatActions(current):makeChat();function setMenu(open){const side=$('sidebar'),back=$('backdrop');if(open){side.classList.remove('closed');back.classList.remove('hidden')}else{side.classList.add('closed');back.classList.add('hidden')}}
+$('menu').onclick=()=>setMenu($('sidebar').classList.contains('closed'));
+$('closeMenu').onclick=()=>setMenu(false);
+$('backdrop').onclick=()=>setMenu(false);
+window.addEventListener('keydown',e=>{if(e.key==='Escape')setMenu(false)});
+if(window.matchMedia('(min-width: 651px)').matches){$('sidebar').classList.remove('closed');$('backdrop').classList.add('hidden')}
+$('attach').onclick=()=>$('files').click();$('files').onchange=e=>{attachments=[...e.target.files].slice(0,50);$('attach').textContent=attachments.length?'＋'+attachments.length:'＋'};
+$('send').onclick=()=>{const text=$('prompt').value.trim();if(!text&&!attachments.length)return;if(!active())makeChat();const c=active();const full=text+(attachments.length?'\n[Прикреплено изображений: '+attachments.length+']':'');c.messages.push({role:'user',text:full});if(c.title==='Новый чат')c.title=text.slice(0,35)||'Изображения';c.messages.push({role:'assistant',text:'Интерфейс готов, но модель ИИ ещё не подключена. Это пока демонстрационная оболочка — я не буду притворяться, что отправил сообщение нейросети.'});$('prompt').value='';attachments=[];$('attach').textContent='＋';save();render()};
+$('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('send').click()}});
+$('export').onclick=()=>{const blob=new Blob([JSON.stringify(chats,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Iriska-Ai-history.json';a.click();URL.revokeObjectURL(a.href)};
+$('about').onclick=()=>alert('Iriska.Ai — личная оболочка чатов. Сейчас работает локальное хранение и управление чатами. Подключение ИИ ещё не выполнено.');
+if(chats.length)current=chats[0].id;else makeChat();render();
+</script>
+</body></html>
